@@ -1,0 +1,31 @@
+[project]
+name = "diachronicon-agent"
+version = "0.1.0"
+description = "Multi-step agent pipeline that drafts Diachronicon variation entries from the Russian National Corpus."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Futyn-Maker", email = "github@yakuboy.ru" }]
+dependencies = [
+    "pydantic-ai>=1.95.0",
+    "pydantic>=2.9.0",
+    "httpx>=0.27.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+    "jinja2>=3.1.4",
+    "python-dotenv>=1.0.1",
+    "gradio>=5.0.0",
+]
+
+[project.scripts]
+diachronicon = "diachronicon_agent.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/diachronicon_agent"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/diachronicon_agent", "prompts", "configs", "README.md"]

@@ -1,0 +1,33 @@
+# Pipeline-wide knobs. Edit in place; nothing here is per-run.
+
+[corpora]
+# Corpora available to the query planner and to retrieval calls.
+# These must match the corpus codes the remote MCP server understands.
+allowed = ["MAIN", "PANCHRON"]
+
+[retrieval]
+# Cap on per-query example pulls; the remote server paginates internally.
+max_examples_per_query = 800
+# Hard ceiling after dedupe + stratified down-sample across all queries.
+max_total_examples = 1500
+# Random seed for the stratified down-sampler. Keep fixed for reproducibility.
+sampler_seed = 17
+
+[followups]
+# Whether Step 3 is allowed to request follow-up queries at all.
+enabled = true
+# Hard cap on follow-up cycles (Step 3 → Step 4 → Step 5 counts as one).
+max_iterations = 1
+
+[stages]
+# A variation is logged as a stage only if it has at least this many
+# attested examples; anything below goes into the "special cases" block.
+min_examples_for_stage = 3
+# Chronological-gap probe threshold (years) — Step 3 should consider running
+# a follow-up query if the merged sample has a gap larger than this.
+gap_probe_threshold_years = 30
+
+[pinning]
+# When true, Step 6 asks the model to attest every stage in a single call
+# (cheaper, slightly less reliable). Per-stage is the default.
+batched = false

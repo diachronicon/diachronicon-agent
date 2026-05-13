@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic_ai.models import Model
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
+from pydantic_ai.models.google import GoogleModel, GoogleModelSettings
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
+from pydantic_ai.providers.anthropic import AnthropicProvider
+from pydantic_ai.providers.google import GoogleProvider
+from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.settings import ModelSettings
+
+from diachronicon_agent.core.config import ModelSpec, PipelineConfig
+
+
+# Cache defaults wired in for providers that do not auto-cache prompts.
+# Users can override any of these through the model's `extra` table in
+# configs/models.toml.
+_ANTHROPIC_CACHE_DEFAULTS: dict[str, Any] = {
+    "anthropic_cache_instructions": True,
+    "anthropic_cache_tool_definitions": True,
+}
+
+
+@dataclass
+class BuiltModel:
+    model: Model
+    settings: ModelSettings
+
+
+def build_model(spec: ModelSpec, *, config: PipelineConfig) -> BuiltModel:
+    """Build a Pydantic AI ``Model`` from a config alias.
+
+    The factory wires sensible prompt-caching defaults for Anthropic (Google's
+    Gemini caches prompts implicitly, and OpenAI-compatible endpoints cache
+    automatically when the prompt prefix is byte-stable). Anything in the
+    spec's ``extra`` table is forwarded to the provider's settings class
+    verbatim, so callers can flip thinking, reasoning effort, temperature,
+    extra_body, etc. without touching code."""
+    api_key = config.get_api_key(spec)
+
+    if spec.service == "anthropic":
+        provider = AnthropicProvider(api_key=api_key)
+        model: Model = AnthropicModel(spec.model, provider=provider)
+        merged: dict[str, Any] = {**_ANTHROPIC_CACHE_DEFAULTS, **spec.extra}
+        settings: ModelSettings = AnthropicModelSettings(**merged)
+    elif spec.service == "google":
+        provider = GoogleProvider(api_key=api_key)
+        model = GoogleModel(spec.model, provider=provider)
+        settings = GoogleModelSettings(**spec.extra) if spec.extra else GoogleModelSettings()
+    elif spec.service == "openai":
+        if spec.base_url:
+            provider = OpenAIProvider(api_key=api_key, base_url=spec.base_url)
+        else:
+            provider = OpenAIProvider(api_key=api_key)
+        model = OpenAIChatModel(spec.model, provider=provider)
+        settings = OpenAIChatModelSettings(**spec.extra) if spec.extra else OpenAIChatModelSettings()
+    else:
+        raise ValueError(f"Unknown service: {spec.service!r}")
+
+    return BuiltModel(model=model, settings=settings)

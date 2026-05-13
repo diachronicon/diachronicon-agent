@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from diachronicon_agent.schemas.examples import ExampleRef
+from diachronicon_agent.schemas.query_plan import VariationCategory
+
+Level = Literal["Synt", "Sem", "Source"]
+
+
+class StageDraft(BaseModel):
+    """A diachronic stage as the model draws it up before consolidation.
+
+    The model picks tag values from the Diachronicon typology (Level → Type →
+    Subtype). We accept them as free strings here so the consolidation step
+    can validate them against the canonical list and route off-typology entries
+    to a follow-up question rather than crashing on a literal mismatch."""
+
+    short_name: str = Field(
+        description="A short, human-readable handle for the stage, e.g. 'compositional source'.",
+    )
+    description: str = Field(
+        description="One-paragraph description of the change, in Russian, as it will appear in the report.",
+    )
+    formula: str = Field(
+        description="Abstract construction formula reflecting *this* change, in the project's gloss notation.",
+    )
+    level: Level
+    type_: str = Field(alias="type", description="The Type tag from the typology.")
+    subtype: str | None = Field(
+        default=None,
+        description="The Subtype tag from the typology; None when the Level is 'Source'.",
+    )
+    relation: str = Field(
+        description="Diachronic relation to other stages, e.g. 'Исходная форма' or 'Следует за № 2'.",
+    )
+    indicative_example_ids: list[str] = Field(
+        default_factory=list,
+        description="A small (≤5) hand-picked subset of merged example_ids that best illustrate the stage.",
+    )
+    notes: str | None = Field(
+        default=None,
+        description="Free-form notes from the model (e.g. uncertainty flags, alternative orderings).",
+    )
+
+
+class CandidateStage(StageDraft):
+    """Step 3 output unit. Same shape as a draft plus an ordering index for the audit log."""
+
+    order_index: int = Field(
+        description="Stage's position in the candidate ordering proposed by Step 3.",
+    )
+
+
+class FollowupQuery(BaseModel):
+    """A follow-up query Step 3 asks Step 4 to issue (when enabled).
+
+    Like ``Query.args`` in the planner, the payload is opaque: it is forwarded
+    to the MCP `concordance` tool as-is. We keep the rationale and category so
+    the audit trail records why the cycle was triggered."""
+
+    alias: str
+    args: dict[str, Any]
+    rationale: str
+    source_probe: VariationCategory
+
+
+class FinalStage(CandidateStage):
+    """Step 5 output unit: a stage after consolidation rules have run."""
+
+    consolidation_check: str = Field(
+        description="One-sentence self-check the model produces during consolidation: does the formula encode this change?",
+    )
+
+
+class SpecialCase(BaseModel):
+    """A non-stage entry: wordplay, negation with no structural change, etc."""
+
+    kind: Literal["wordplay", "negation", "below_threshold", "occasional", "other"]
+    description: str = Field(
+        description="Russian-language description of the case, for the report's 'Особые случаи' section.",
+    )
+    indicative_example_ids: list[str] = Field(default_factory=list)
+
+
+class StageAttestation(BaseModel):
+    """Step 6 output per stage: the pinned first and last attestations."""
+
+    stage_order_index: int
+    first: ExampleRef
+    last: ExampleRef
+    justification: str = Field(
+        description="One-sentence rationale tying the chosen examples to the stage's change.",
+    )

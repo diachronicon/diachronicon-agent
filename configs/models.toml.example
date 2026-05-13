@@ -1,0 +1,71 @@
+# Available models for a run.
+# Each [models.<alias>] block declares one usable model.
+#
+# Required keys per alias:
+#   service      = "anthropic" | "google" | "openai"
+#   api_key_env  = name of the environment variable holding the API key
+#   model        = the provider's model id
+#
+# Optional keys:
+#   base_url     = override base URL. Used to talk to OpenAI-compatible
+#                  providers (OpenRouter, DeepSeek, …). Omit for the native
+#                  endpoint of the chosen service.
+#   extra        = inline table whose keys are passed straight through to
+#                  Pydantic AI's ModelSettings. Use this for thinking knobs,
+#                  temperature, extra_body, etc. — anything the provider's
+#                  ModelSettings (and underlying SDK) accept.
+#
+# Copy this file to configs/models.toml, uncomment the entries you need, and
+# point [assignments] at the aliases you want.
+
+# [models.opus]
+# service     = "anthropic"
+# api_key_env = "ANTHROPIC_API_KEY"
+# model       = "claude-opus-4-7"
+# extra       = { anthropic_thinking = { type = "adaptive" }, anthropic_effort = "high" }
+
+# [models.haiku]
+# service     = "anthropic"
+# api_key_env = "ANTHROPIC_API_KEY"
+# model       = "claude-haiku-4-5-20251001"
+
+# [models.gemini_pro]
+# service     = "google"
+# api_key_env = "GOOGLE_API_KEY"
+# model       = "gemini-3.1-pro-preview"
+# extra       = { google_thinking_config = { thinking_level = "high" } }
+
+# [models.gemini_flash]
+# service     = "google"
+# api_key_env = "GOOGLE_API_KEY"
+# model       = "gemini-3-flash-preview"
+# extra       = { google_thinking_config = { thinking_level = "high" } }
+
+# [models.gpt55]
+# service     = "openai"
+# api_key_env = "OPENAI_API_KEY"
+# model       = "gpt-5.5"
+# extra       = { openai_reasoning_effort = "high" }
+
+# [models.deepseek_v4_pro]
+# service     = "openai"
+# api_key_env = "DEEPSEEK_API_KEY"
+# base_url    = "https://api.deepseek.com/v1"
+# model       = "deepseek-v4-pro"
+# extra       = { openai_reasoning_effort = "high", extra_body = { thinking = { type = "enabled" } } }
+
+# [models.openrouter_glm51]
+# service     = "openai"
+# api_key_env = "OPENROUTER_API_KEY"
+# base_url    = "https://openrouter.ai/api/v1"
+# model       = "z-ai/glm-5.1"
+
+
+# Pick which model handles each step. The "default" entry is the fallback
+# for any step not listed here. Add per-step overrides only when needed.
+[assignments]
+# default              = "opus"
+# step1_query_planner  = "opus"
+# step3_stage_analysis = "opus"
+# step5_consolidation  = "opus"
+# step6_pinning        = "opus"
