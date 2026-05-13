@@ -13,10 +13,10 @@ Level = Literal["Synt", "Sem", "Source"]
 class StageDraft(BaseModel):
     """A diachronic stage as the model draws it up before consolidation.
 
-    The model picks tag values from the Diachronicon typology (Level → Type →
-    Subtype). We accept them as free strings here so the consolidation step
-    can validate them against the canonical list and route off-typology entries
-    to a follow-up question rather than crashing on a literal mismatch."""
+    Tag values are accepted as free strings here so the consolidation step
+    can validate them against the canonical Diachronicon typology and route
+    off-typology entries to a follow-up question rather than crashing on a
+    literal mismatch."""
 
     short_name: str = Field(
         description="A short, human-readable handle for the stage, e.g. 'compositional source'.",
@@ -28,10 +28,12 @@ class StageDraft(BaseModel):
         description="Abstract construction formula reflecting *this* change, in the project's gloss notation.",
     )
     level: Level
-    type_: str = Field(alias="type", description="The Type tag from the typology.")
+    change_type: str = Field(
+        description="The 'Type of change' tag from the typology (English, verbatim from the table).",
+    )
     subtype: str | None = Field(
         default=None,
-        description="The Subtype tag from the typology; None when the Level is 'Source'.",
+        description="The 'Subtype of change' tag from the typology (English, verbatim); None when level == 'Source'.",
     )
     relation: str = Field(
         description="Diachronic relation to other stages, e.g. 'Исходная форма' or 'Следует за № 2'.",

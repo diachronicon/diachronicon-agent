@@ -15,6 +15,12 @@ from pydantic_ai.settings import ModelSettings
 from diachronicon_agent.core.config import ModelSpec, PipelineConfig
 
 
+# Generous default ceiling on assistant output so analysis steps with
+# long-form Russian descriptions are not truncated. The model stops itself
+# when it has nothing more to say; we only pay for what it actually emits.
+# Overridable via `extra = { max_tokens = N }` on a model alias.
+DEFAULT_MAX_TOKENS = 32000
+
 # Cache defaults wired in for providers that do not auto-cache prompts.
 # Users can override any of these through the model's `extra` table in
 # configs/models.toml.
@@ -44,19 +50,25 @@ def build_model(spec: ModelSpec, *, config: PipelineConfig) -> BuiltModel:
     if spec.service == "anthropic":
         provider = AnthropicProvider(api_key=api_key)
         model: Model = AnthropicModel(spec.model, provider=provider)
-        merged: dict[str, Any] = {**_ANTHROPIC_CACHE_DEFAULTS, **spec.extra}
+        merged: dict[str, Any] = {
+            "max_tokens": DEFAULT_MAX_TOKENS,
+            **_ANTHROPIC_CACHE_DEFAULTS,
+            **spec.extra,
+        }
         settings: ModelSettings = AnthropicModelSettings(**merged)
     elif spec.service == "google":
         provider = GoogleProvider(api_key=api_key)
         model = GoogleModel(spec.model, provider=provider)
-        settings = GoogleModelSettings(**spec.extra) if spec.extra else GoogleModelSettings()
+        merged = {"max_tokens": DEFAULT_MAX_TOKENS, **spec.extra}
+        settings = GoogleModelSettings(**merged)
     elif spec.service == "openai":
         if spec.base_url:
             provider = OpenAIProvider(api_key=api_key, base_url=spec.base_url)
         else:
             provider = OpenAIProvider(api_key=api_key)
         model = OpenAIChatModel(spec.model, provider=provider)
-        settings = OpenAIChatModelSettings(**spec.extra) if spec.extra else OpenAIChatModelSettings()
+        merged = {"max_tokens": DEFAULT_MAX_TOKENS, **spec.extra}
+        settings = OpenAIChatModelSettings(**merged)
     else:
         raise ValueError(f"Unknown service: {spec.service!r}")
 

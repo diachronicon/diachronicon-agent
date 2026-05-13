@@ -13,6 +13,10 @@ from diachronicon_agent.schemas.query_plan import QueryPlan
 from diachronicon_agent.schemas.stats import Stats
 from diachronicon_agent.steps.step1_query_planner import run_step1
 from diachronicon_agent.steps.step2_retrieval import run_step2
+from diachronicon_agent.steps.step3_stage_analysis import (
+    StageAnalysisOutput,
+    run_step3,
+)
 from diachronicon_agent.tools.rnc_client import build_mcp_server
 
 
@@ -22,6 +26,7 @@ class PipelineResult:
     plan: QueryPlan
     examples: ExampleList
     stats: Stats
+    stage_analysis: StageAnalysisOutput | None = None
     report_path: Path | None = None
 
 
@@ -33,12 +38,12 @@ async def run_pipeline(
     config: PipelineConfig | None = None,
     on_event: Callable[[PipelineEvent], None] | None = None,
 ) -> PipelineResult:
-    """Drive a full Diachronicon analysis run end-to-end.
+    """Drive a Diachronicon analysis run end-to-end and return its artefacts.
 
-    Currently exercises the retrieval half of the workflow (query planning +
-    bulk retrieval + statistics). Stage analysis, consolidation, pinning and
-    rendering will land in subsequent revisions; the public signature is
-    designed to remain stable as those arrive."""
+    The function is the single public entry point for the CLI, the Gradio UI,
+    and downstream integrations. The ``on_event`` callback receives every
+    ``PipelineEvent`` emitted during the run; the same stream is also written
+    verbatim to ``runs/<construction>/<timestamp>/events.jsonl``."""
     config = config or PipelineConfig.load()
 
     if isinstance(construction, str):
@@ -66,18 +71,36 @@ async def run_pipeline(
 
     server = build_mcp_server(url=config.mcp_url, token=config.rnc_api_token)
 
-    plan = await run_step1(
-        construction=construction, server=server, config=config, bus=bus
-    )
-    run_dir.save_json("query_plan", plan)
+    async with server:
+        plan = await run_step1(
+            construction=construction, server=server, config=config, bus=bus
+        )
+        run_dir.save_json("query_plan", plan)
 
-    examples, stats = await run_step2(
-        plan=plan, server=server, config=config, bus=bus
-    )
-    run_dir.save_json("examples", examples)
-    run_dir.save_json("stats", stats)
+        examples, stats = await run_step2(
+            plan=plan, server=server, config=config, bus=bus
+        )
+        run_dir.save_json("examples", examples)
+        run_dir.save_json("stats", stats)
 
-    return PipelineResult(run_dir=run_dir.path, plan=plan, examples=examples, stats=stats)
+        stage_analysis = await run_step3(
+            construction=construction,
+            plan=plan,
+            examples=examples,
+            stats=stats,
+            server=server,
+            config=config,
+            bus=bus,
+        )
+        run_dir.save_json("candidate_stages", stage_analysis)
+
+    return PipelineResult(
+        run_dir=run_dir.path,
+        plan=plan,
+        examples=examples,
+        stats=stats,
+        stage_analysis=stage_analysis,
+    )
 
 
 def _frozen_config_view(config: PipelineConfig) -> dict:
