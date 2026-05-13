@@ -93,7 +93,11 @@ async def run_step1(
     )
 
     outcome = await run_structured_agent(
-        agent, user_prompt, bus=bus, step_id=STEP_ID
+        agent,
+        user_prompt,
+        bus=bus,
+        step_id=STEP_ID,
+        output_schema=QueryPlan,
     )
     plan = outcome.output
     if plan is None:

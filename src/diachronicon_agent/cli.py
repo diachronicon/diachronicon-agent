@@ -190,6 +190,19 @@ class _Subscriber:
             crit = output.get("homonymy_criteria")
             if crit:
                 console.print(f"  [green]homonymy:[/green] {crit}")
+        elif step == "step5_consolidation":
+            for s in output.get("final_stages") or []:
+                subtype = s.get("subtype") or "—"
+                console.print(
+                    f"  [green]final[/green] {s.get('order_index')}. "
+                    f"{s.get('short_name')} "
+                    f"[{s.get('level')}/{s.get('change_type')}/{subtype}]"
+                )
+            for sc in output.get("special_cases") or []:
+                console.print(
+                    f"  [yellow]special[/yellow] [{sc.get('kind')}] "
+                    f"{sc.get('description', '')[:120]}"
+                )
 
 
 def _console_subscriber() -> _Subscriber:
@@ -208,6 +221,16 @@ def _format_step_started(step: str, payload: dict[str, Any]) -> str:
         return (
             f"  example_count={payload.get('example_count')}, "
             f"followups_enabled={payload.get('followups_enabled')}"
+        )
+    if step == "step4_targeted_retrieval":
+        return (
+            f"  followups={payload.get('followup_count')}, "
+            f"existing={payload.get('existing_example_count')}"
+        )
+    if step == "step5_consolidation":
+        return (
+            f"  candidates={payload.get('candidate_count')}, "
+            f"supporting_examples={payload.get('supporting_example_count')}"
         )
     return ""
 
@@ -236,6 +259,15 @@ def _print_run_summary(result: Any) -> None:
         table.add_row(
             "Followup queries",
             str(len(result.stage_analysis.followup_queries)),
+        )
+    if result.consolidation is not None:
+        table.add_row(
+            "Final stages",
+            str(len(result.consolidation.final_stages)),
+        )
+        table.add_row(
+            "Special cases",
+            str(len(result.consolidation.special_cases)),
         )
     console.print(table)
 

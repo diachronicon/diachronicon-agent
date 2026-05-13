@@ -157,7 +157,11 @@ async def run_step3(
     )
 
     outcome = await run_structured_agent(
-        agent, user_prompt, bus=bus, step_id=STEP_ID
+        agent,
+        user_prompt,
+        bus=bus,
+        step_id=STEP_ID,
+        output_schema=StageAnalysisOutput,
     )
     output = outcome.output
     if output is None:

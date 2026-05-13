@@ -100,20 +100,20 @@ def _parse_concordance_payload(
     return examples
 
 
-async def run_queries(
+async def gather_examples(
     server: MCPServerStreamableHTTP,
     queries: list[Query],
     *,
-    construction: str,
     config: PipelineConfig,
     bus: EventBus,
     step_id: str,
-) -> tuple[ExampleList, dict[str, int]]:
-    """Run every query against every configured corpus, merge, dedupe, sample.
+) -> tuple[dict[str, Example], dict[str, int]]:
+    """Run every query against every configured corpus and return the raw
+    deduped pool, with no down-sampling applied.
 
-    Returns the final ``ExampleList`` and a mapping ``{corpus: volume}`` of the
-    per-corpus volumes the server reported during the fan-out. The volumes are
-    consumed by the per-corpus balanced down-sampler."""
+    Used directly by Step 2 (where the pool then becomes the merged sample)
+    and by Step 4 (where the pool is unioned with the existing sample before
+    a single final down-sample)."""
     merged: dict[str, Example] = {}
     corpus_volumes: dict[str, int] = {}
 
@@ -168,9 +168,20 @@ async def run_queries(
                     if query.alias not in existing.queries:
                         existing.queries.append(query.alias)
 
-    pre_sample = list(merged.values())
+    return merged, corpus_volumes
+
+
+def assemble_example_list(
+    pool: dict[str, Example],
+    *,
+    construction: str,
+    corpus_volumes: dict[str, int],
+    config: PipelineConfig,
+) -> ExampleList:
+    """Apply the balanced down-sampler to a raw pool and wrap it as an
+    ``ExampleList`` sorted by year and example_id."""
     sampled = balanced_downsample(
-        pre_sample,
+        list(pool.values()),
         corpus_volumes=corpus_volumes,
         budget=config.retrieval.max_total_examples,
         seed=config.retrieval.sampler_seed,
@@ -178,10 +189,29 @@ async def run_queries(
     sampled.sort(
         key=lambda e: (e.year if e.year is not None else 10_000, e.example_id)
     )
-    return (
-        ExampleList(construction=construction, examples=sampled),
-        corpus_volumes,
+    return ExampleList(construction=construction, examples=sampled)
+
+
+async def run_queries(
+    server: MCPServerStreamableHTTP,
+    queries: list[Query],
+    *,
+    construction: str,
+    config: PipelineConfig,
+    bus: EventBus,
+    step_id: str,
+) -> tuple[ExampleList, dict[str, int]]:
+    """Run every query against every configured corpus, merge, dedupe, sample."""
+    pool, corpus_volumes = await gather_examples(
+        server, queries, config=config, bus=bus, step_id=step_id
     )
+    examples = assemble_example_list(
+        pool,
+        construction=construction,
+        corpus_volumes=corpus_volumes,
+        config=config,
+    )
+    return examples, corpus_volumes
 
 
 def balanced_downsample(

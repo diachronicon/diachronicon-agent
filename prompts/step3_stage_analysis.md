@@ -42,12 +42,23 @@ Return a `StageAnalysisOutput` object with:
     in English; null when `level` is `Source`.
   - `relation` — Russian relation phrase: `Исходная форма`, `Следует
     за № N`, `Сопутствует № N`, or similar.
-  - `indicative_example_ids` — up to 5 `example_id` values from the
-    merged sample that most clearly illustrate the change. These are
-    hints; final first/last attestations are pinned later.
+  - `indicative_example_ids` — the `example_id` values from the merged
+    sample that **directly support** this stage. List at least
+    {{ min_examples_for_stage }} ids when that many genuine supporters
+    exist in the sample; if fewer exist, list all of them. **Do not
+    pad** the list with wordplay attestations, by-coincidence hits, or
+    examples that illustrate a different change — the consolidation
+    pass treats the length of this list as the authoritative
+    attestation count for the threshold rule. There is no upper cap,
+    but listing every supporter for a high-frequency stage is wasteful;
+    20 well-chosen ids is plenty. Final first/last attestations are
+    pinned by a later pass; this list does not have to be ordered.
   - `notes` — free-form English notes (uncertainty, alternative
-    orderings, "would only be supported by wordplay", "reduces to bare
-    «не» negation", etc.). Empty string when unused.
+    orderings, hints to the consolidation pass). Flag explicitly if
+    the only support reduces to wordplay ("support is wordplay-only")
+    or to bare-«не» negation ("reduces to bare «не» negation"); both
+    cases are routed to special-cases at consolidation. Empty string
+    when unused.
 - `followup_queries` — at most {{ followup_max_iterations }} cycle's
   worth of follow-up queries. Issue one only when the sample reveals:
   - a suspected variation not yet confirmed by

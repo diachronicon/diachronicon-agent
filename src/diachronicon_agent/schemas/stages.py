@@ -40,11 +40,24 @@ class StageDraft(BaseModel):
     )
     indicative_example_ids: list[str] = Field(
         default_factory=list,
-        description="A small (≤5) hand-picked subset of merged example_ids that best illustrate the stage.",
+        description=(
+            "Example ids that **directly support** this stage. List at "
+            "least the minimum-examples-for-stage threshold (typically 3) "
+            "when that many supporters exist in the sample; list all of "
+            "them when fewer exist. Do not pad with wordplay attestations "
+            "or by-coincidence hits — only genuine supporters belong here. "
+            "The consolidation pass treats `len(indicative_example_ids)` "
+            "as the authoritative attestation count."
+        ),
     )
     notes: str | None = Field(
         default=None,
-        description="Free-form notes from the model (e.g. uncertainty flags, alternative orderings).",
+        description=(
+            "Free-form notes from the model: alternative orderings, "
+            "uncertainty flags, and explicit hints to the consolidation "
+            "pass — e.g. 'support is wordplay-only', 'reduces to bare «не» "
+            "negation', 'concurrent with stage N'."
+        ),
     )
 
 

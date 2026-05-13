@@ -21,13 +21,14 @@ from diachronicon_agent.core.config import ModelSpec, PipelineConfig
 # Overridable via `extra = { max_tokens = N }` on a model alias.
 DEFAULT_MAX_TOKENS = 32000
 
-# Cache defaults wired in for providers that do not auto-cache prompts.
-# Users can override any of these through the model's `extra` table in
+# Prompt caching is left off by default for Anthropic. The
+# ``anthropic_cache_instructions`` toggle pins a cache breakpoint at the
+# end of the system prompt, but since each step uses a distinct system
+# prompt the cache writes never get read back — so the project pays the
+# +25% write premium for no benefit. Users that want explicit prompt
+# caching can re-enable it through the model's ``extra`` table in
 # configs/models.toml.
-_ANTHROPIC_CACHE_DEFAULTS: dict[str, Any] = {
-    "anthropic_cache_instructions": True,
-    "anthropic_cache_tool_definitions": True,
-}
+_ANTHROPIC_CACHE_DEFAULTS: dict[str, Any] = {}
 
 
 @dataclass

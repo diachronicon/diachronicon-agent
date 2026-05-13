@@ -17,6 +17,11 @@ from diachronicon_agent.steps.step3_stage_analysis import (
     StageAnalysisOutput,
     run_step3,
 )
+from diachronicon_agent.steps.step4_targeted_retrieval import run_step4
+from diachronicon_agent.steps.step5_consolidation import (
+    ConsolidationOutput,
+    run_step5,
+)
 from diachronicon_agent.tools.rnc_client import build_mcp_server
 
 
@@ -27,6 +32,7 @@ class PipelineResult:
     examples: ExampleList
     stats: Stats
     stage_analysis: StageAnalysisOutput | None = None
+    consolidation: ConsolidationOutput | None = None
     report_path: Path | None = None
 
 
@@ -93,6 +99,37 @@ async def run_pipeline(
             bus=bus,
         )
         run_dir.save_json("candidate_stages", stage_analysis)
+        run_dir.save_json(
+            "followup_queries", {"queries": stage_analysis.followup_queries}
+        )
+
+        followup_examples: ExampleList | None = None
+        if (
+            config.followups.enabled
+            and stage_analysis.followup_queries
+        ):
+            examples, stats, followup_examples = await run_step4(
+                followups=stage_analysis.followup_queries,
+                existing_examples=examples,
+                existing_stats=stats,
+                server=server,
+                config=config,
+                bus=bus,
+            )
+            run_dir.save_json("examples", examples)
+            run_dir.save_json("stats", stats)
+            run_dir.save_json("followup_examples", followup_examples)
+
+    consolidation = await run_step5(
+        construction=construction,
+        stage_analysis=stage_analysis,
+        examples=examples,
+        stats=stats,
+        config=config,
+        bus=bus,
+        followup_examples=followup_examples,
+    )
+    run_dir.save_json("final_stages", consolidation)
 
     return PipelineResult(
         run_dir=run_dir.path,
@@ -100,6 +137,7 @@ async def run_pipeline(
         examples=examples,
         stats=stats,
         stage_analysis=stage_analysis,
+        consolidation=consolidation,
     )
 
 
