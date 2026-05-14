@@ -12,8 +12,9 @@ from diachronicon_agent.schemas.stages import FollowupQuery
 from diachronicon_agent.schemas.stats import Stats
 from diachronicon_agent.stats.compute import compute_stats
 from diachronicon_agent.steps.retrieval import (
-    assemble_example_list,
+    dedupe_pool,
     gather_examples,
+    hash_of,
 )
 
 STEP_ID = "step4_targeted_retrieval"
@@ -34,6 +35,26 @@ def _to_query(followup: FollowupQuery) -> Query:
     )
 
 
+def _next_id(existing: list[Example]) -> int:
+    """Smallest integer id strictly greater than any already in use."""
+    used: list[int] = []
+    for ex in existing:
+        try:
+            used.append(int(ex.example_id))
+        except (TypeError, ValueError):
+            continue
+    return (max(used) + 1) if used else 1
+
+
+def _sort_key(ex: Example) -> tuple[int, int]:
+    year = ex.year if ex.year is not None else 10_000
+    try:
+        order = int(ex.example_id)
+    except (TypeError, ValueError):
+        order = 10_000_000
+    return year, order
+
+
 async def run_step4(
     *,
     followups: list[FollowupQuery],
@@ -42,7 +63,25 @@ async def run_step4(
     server: MCPServerStreamableHTTP,
     config: PipelineConfig,
     bus: EventBus,
-) -> tuple[ExampleList, Stats, ExampleList]:
+) -> tuple[ExampleList, Stats, ExampleList, list[Example]]:
+    """Run the follow-up queries and weave their results into the run.
+
+    Returns ``(merged, stats, followup_examples, raw)`` where:
+
+    - ``merged`` is the union of the Step 2 sample with the genuinely new
+      attestations the follow-up surfaced. No further down-sampling — the
+      Step 2 ids stay fixed, so any references the analysis pass made into
+      the sample remain valid.
+    - ``stats`` is recomputed over ``merged``.
+    - ``followup_examples`` is **every** passage the follow-up queries
+      surfaced, with its example_id already resolved. Passages that turn
+      out to be content-equivalent to a Step 2 attestation keep that
+      earlier id; passages that are genuinely new get fresh ids minted
+      from ``max(existing_id) + 1``. Step 5 sees this list directly (the
+      Step 2 sample is not handed to Step 5), so an example that *both*
+      Step 2 and Step 4 retrieved deliberately appears here too — the
+      consolidation pass needs it to read the supporting text."""
+
     emit(
         bus,
         "step_started",
@@ -52,32 +91,41 @@ async def run_step4(
     )
 
     queries = [_to_query(f) for f in followups]
-    new_pool, new_volumes = await gather_examples(
+    raw, new_volumes = await gather_examples(
         server, queries, config=config, bus=bus, step_id=STEP_ID
     )
+    step4_pool = dedupe_pool(raw)
 
-    union_pool: dict[str, Example] = {}
-    for ex in existing_examples.examples:
-        union_pool[ex.example_id] = ex
-    for example_id, ex in new_pool.items():
-        prev = union_pool.get(example_id)
-        if prev is None:
-            union_pool[example_id] = ex
-        else:
+    existing_by_hash: dict[str, Example] = {
+        hash_of(ex): ex for ex in existing_examples.examples
+    }
+
+    followup_view: list[Example] = []
+    truly_new: list[Example] = []
+    next_id = _next_id(existing_examples.examples)
+    for h, ex in step4_pool.items():
+        prior = existing_by_hash.get(h)
+        if prior is not None:
             for alias in ex.queries:
-                if alias not in prev.queries:
-                    prev.queries.append(alias)
+                if alias not in prior.queries:
+                    prior.queries.append(alias)
+            followup_view.append(prior)
+        else:
+            ex.example_id = str(next_id)
+            next_id += 1
+            followup_view.append(ex)
+            truly_new.append(ex)
+
+    merged_examples = list(existing_examples.examples) + truly_new
+    merged_examples.sort(key=_sort_key)
+    merged = ExampleList(
+        construction=existing_examples.construction,
+        examples=merged_examples,
+    )
 
     merged_volumes = dict(existing_stats.corpus_volumes)
     for corpus, vol in new_volumes.items():
         merged_volumes[corpus] = vol
-
-    merged = assemble_example_list(
-        union_pool,
-        construction=existing_examples.construction,
-        corpus_volumes=merged_volumes,
-        config=config,
-    )
 
     stats = compute_stats(
         merged,
@@ -86,25 +134,20 @@ async def run_step4(
     )
     stats.corpus_volumes = merged_volumes
 
-    existing_ids = {ex.example_id for ex in existing_examples.examples}
-    truly_new = [
-        ex for ex in new_pool.values() if ex.example_id not in existing_ids
-    ]
-    truly_new.sort(
-        key=lambda e: (e.year if e.year is not None else 10_000, e.example_id)
-    )
-    new_examples = ExampleList(
-        construction=existing_examples.construction, examples=truly_new
+    followup_view.sort(key=_sort_key)
+    followup_examples = ExampleList(
+        construction=existing_examples.construction,
+        examples=followup_view,
     )
 
     emit(
         bus,
         "step_finished",
         step_id=STEP_ID,
+        raw_example_count=len(raw),
+        followup_example_count=len(followup_view),
         new_example_count=len(truly_new),
         merged_example_count=len(merged),
         gap_count=len(stats.chronological_gaps),
     )
-    return merged, stats, new_examples
-
-
+    return merged, stats, followup_examples, raw

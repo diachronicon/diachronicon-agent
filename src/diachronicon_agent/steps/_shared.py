@@ -15,8 +15,51 @@ from pydantic_ai.mcp import MCPServerStreamableHTTP
 from pydantic_ai.messages import ModelResponse, TextPart, ThinkingPart
 
 from diachronicon_agent.core.events import EventBus, emit
+from diachronicon_agent.schemas.examples import ExampleList
 
 T = TypeVar("T", bound=BaseModel)
+
+
+_WS_FLATTEN_RE = re.compile(r"\s+")
+
+
+def _cell(value: Any) -> str:
+    if value is None:
+        return ""
+    text = str(value)
+    text = _WS_FLATTEN_RE.sub(" ", text).strip()
+    return text.replace("|", r"\|")
+
+
+def format_examples_as_md_table(examples: ExampleList) -> str:
+    """Render an ExampleList as a compact pipe-separated markdown table.
+
+    Columns: ``example_id | corpus | title | year | example``. The example
+    cell preserves the server's ``**…**`` highlighting; newlines inside
+    cells are flattened to a single space (markdown tables are
+    line-based) and pipe characters are backslash-escaped. The table is
+    what the LLM sees in place of the much bulkier indented-JSON dump."""
+    if not examples.examples:
+        return "_no examples_"
+    lines = [
+        "| example_id | corpus | title | year | example |",
+        "|---|---|---|---|---|",
+    ]
+    for ex in examples.examples:
+        lines.append(
+            "| "
+            + " | ".join(
+                [
+                    _cell(ex.example_id),
+                    _cell(ex.corpus),
+                    _cell(ex.title or ""),
+                    _cell(ex.year) if ex.year is not None else "",
+                    _cell(ex.text),
+                ]
+            )
+            + " |"
+        )
+    return "\n".join(lines)
 
 
 def usage_view(result: Any) -> dict[str, Any] | None:

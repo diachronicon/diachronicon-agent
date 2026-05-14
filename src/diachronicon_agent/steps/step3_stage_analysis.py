@@ -17,6 +17,7 @@ from diachronicon_agent.schemas.stages import CandidateStage, FollowupQuery
 from diachronicon_agent.schemas.stats import Stats
 from diachronicon_agent.steps._shared import (
     concordance_input_schema,
+    format_examples_as_md_table,
     jinja_env,
     jsonify_schema,
     run_structured_agent,
@@ -95,11 +96,13 @@ def _render_user_prompt(
     parts.append("")
     parts.append("## Merged sample")
     parts.append(
-        "Each example carries a stable `example_id`. Use those ids in "
-        "`indicative_example_ids` and when referring back to specific "
-        "attestations in your reasoning."
+        "Markdown table with the columns `example_id`, `corpus`, `title`, "
+        "`year`, `example`. The `example_id` is a short integer; quote it "
+        "as a string in `indicative_example_ids` and when referring back "
+        "to specific attestations in your reasoning. The example text "
+        "preserves the corpus highlight (`**…**`) around the query match."
     )
-    parts.append(examples.model_dump_json(indent=2))
+    parts.append(format_examples_as_md_table(examples))
     parts.append("")
     parts.append(
         "Produce a StageAnalysisOutput following the instructions above."

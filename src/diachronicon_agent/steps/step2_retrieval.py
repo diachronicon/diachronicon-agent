@@ -6,7 +6,7 @@ from pydantic_ai.mcp import MCPServerStreamableHTTP
 
 from diachronicon_agent.core.config import PipelineConfig
 from diachronicon_agent.core.events import EventBus, emit
-from diachronicon_agent.schemas.examples import ExampleList
+from diachronicon_agent.schemas.examples import Example, ExampleList
 from diachronicon_agent.schemas.query_plan import QueryPlan
 from diachronicon_agent.schemas.stats import Stats
 from diachronicon_agent.stats.compute import compute_stats
@@ -33,7 +33,9 @@ async def run_step2(
     server: MCPServerStreamableHTTP,
     config: PipelineConfig,
     bus: EventBus,
-) -> tuple[ExampleList, Stats]:
+) -> tuple[ExampleList, Stats, list[Example]]:
+    """Run the planned queries and return the deduped sample plus the raw
+    pre-dedupe retrieval list (for the audit log)."""
     emit(
         bus,
         "step_started",
@@ -42,7 +44,7 @@ async def run_step2(
         construction=plan.construction,
     )
 
-    examples, corpus_volumes = await run_queries(
+    examples, raw, corpus_volumes = await run_queries(
         server,
         plan.queries,
         construction=plan.construction,
@@ -62,7 +64,8 @@ async def run_step2(
         bus,
         "step_finished",
         step_id=STEP_ID,
+        raw_example_count=len(raw),
         total_examples=len(examples),
         gap_count=len(stats.chronological_gaps),
     )
-    return examples, stats
+    return examples, stats, raw

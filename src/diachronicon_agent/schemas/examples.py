@@ -2,11 +2,19 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Any
+import unicodedata
 
 from pydantic import BaseModel, ConfigDict, Field
 
 _YEAR_RE = re.compile(r"(\d{4})")
+_BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+_WS_RE = re.compile(r"\s+")
+# Every dash-class character RNC corpora interchange (hyphen-minus, hyphen,
+# non-breaking hyphen, figure dash, en dash, em dash, horizontal bar, minus
+# sign). The MAIN corpus uses U+2014 while PANCHRON uses U+2015 for the same
+# passage; collapsing them to ascii ``-`` is what makes the content hash
+# corpus-agnostic.
+_DASH_RE = re.compile(r"[-‐‑‒–—―−]")
 
 
 def parse_year(raw: str | int | None) -> int | None:
@@ -24,19 +32,45 @@ def parse_year(raw: str | int | None) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def make_example_id(corpus: str, metadata: dict[str, Any], text: str) -> str:
-    """Stable surrogate id derived from corpus + metadata + text.
+def _normalised_text(text: str) -> str:
+    """Strip server-side highlight markers and collapse formatting noise.
 
-    The remote server does not expose a per-example identifier, so we mint
-    one client-side. The hash is content-stable across runs, which is what
-    makes dedupe between query result sets work."""
+    The MCP server marks the query match span with ``**…**``. The same
+    passage retrieved by two different queries differs only in which span
+    is bolded; once the marker is removed, the text is the same. The two
+    RNC corpora also normalise the snippet differently: leading and
+    interior whitespace varies, and dialogue dashes come back as either
+    U+2014 (em dash, MAIN) or U+2015 (horizontal bar, PANCHRON) for the
+    same passage. NFKC + dash-class collapse + whitespace collapse
+    neutralises all three so the content hash is identity-stable across
+    corpora."""
+    normalised = unicodedata.normalize("NFKC", _BOLD_RE.sub(r"\1", text))
+    collapsed = _WS_RE.sub(" ", _DASH_RE.sub("-", normalised))
+    # PANCHRON often keeps the leading dialogue-dash (``― Мне лично…``)
+    # in its KWIC snippet while MAIN drops it; the dash is a typographic
+    # marker, not part of the utterance, so a leading/trailing dash run
+    # should not block the dedupe.
+    return collapsed.strip(" -")
+
+
+def content_hash(
+    *,
+    text: str,
+    year: int | None,
+    author: str | None,
+    title: str | None,
+) -> str:
+    """Content-stable identity for a corpus attestation.
+
+    Two records that disagree only in the corpus they came from, in the
+    span the server bolded, or in incidental whitespace must hash to the
+    same value — that is the invariant the retrieval merge relies on."""
     canonical = "␟".join(
         [
-            corpus,
-            str(metadata.get("title") or ""),
-            str(metadata.get("author") or ""),
-            str(metadata.get("year") or ""),
-            text,
+            _normalised_text(text),
+            str(year or ""),
+            str(author or ""),
+            str(title or ""),
         ]
     )
     return hashlib.sha1(canonical.encode("utf-8")).hexdigest()[:16]
@@ -48,7 +82,7 @@ class Example(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     example_id: str = Field(
-        description="Surrogate identifier minted from the corpus + metadata + text. Stable across runs.",
+        description="Short integer id (as string) assigned within the run after deduplication. Stable for the duration of the run.",
     )
     corpus: str
     year: int | None = Field(

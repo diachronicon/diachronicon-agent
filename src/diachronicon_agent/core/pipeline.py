@@ -83,8 +83,16 @@ async def run_pipeline(
         )
         run_dir.save_json("query_plan", plan)
 
-        examples, stats = await run_step2(
+        examples, stats, raw_examples = await run_step2(
             plan=plan, server=server, config=config, bus=bus
+        )
+        run_dir.save_json(
+            "examples_raw",
+            {
+                "construction": plan.construction,
+                "count": len(raw_examples),
+                "examples": raw_examples,
+            },
         )
         run_dir.save_json("examples", examples)
         run_dir.save_json("stats", stats)
@@ -108,13 +116,26 @@ async def run_pipeline(
             config.followups.enabled
             and stage_analysis.followup_queries
         ):
-            examples, stats, followup_examples = await run_step4(
+            (
+                examples,
+                stats,
+                followup_examples,
+                step4_raw,
+            ) = await run_step4(
                 followups=stage_analysis.followup_queries,
                 existing_examples=examples,
                 existing_stats=stats,
                 server=server,
                 config=config,
                 bus=bus,
+            )
+            run_dir.save_json(
+                "examples_raw_step4",
+                {
+                    "construction": examples.construction,
+                    "count": len(step4_raw),
+                    "examples": step4_raw,
+                },
             )
             run_dir.save_json("examples", examples)
             run_dir.save_json("stats", stats)

@@ -13,6 +13,7 @@ from diachronicon_agent.schemas.examples import Example, ExampleList
 from diachronicon_agent.schemas.stages import FinalStage, SpecialCase
 from diachronicon_agent.schemas.stats import Stats
 from diachronicon_agent.steps._shared import (
+    format_examples_as_md_table,
     jinja_env,
     run_structured_agent,
 )
@@ -110,6 +111,9 @@ def _render_user_prompt(
     parts.append("")
     parts.append("## Supporting examples")
     parts.append(
+        "Markdown table with the columns `example_id`, `corpus`, `title`, "
+        "`year`, `example` (the `example_id` is a short integer; quote it "
+        "as a string in any `indicative_example_ids` you carry over). "
         "Only the examples referenced by the draft's "
         "`indicative_example_ids` (plus any added by the targeted "
         "follow-up retrieval) are reproduced here — the full sample is "
@@ -117,7 +121,7 @@ def _render_user_prompt(
         "bare-«не» flags from the draft, and when keeping "
         "`indicative_example_ids` consistent on the final stages."
     )
-    parts.append(supporting_examples.model_dump_json(indent=2))
+    parts.append(format_examples_as_md_table(supporting_examples))
     parts.append("")
     parts.append(
         "Produce a ConsolidationOutput following the instructions above."

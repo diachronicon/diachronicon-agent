@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 from time import perf_counter
-from typing import Any, Iterable
+from typing import Any
 
 from pydantic_ai.mcp import MCPServerStreamableHTTP
 
@@ -12,11 +12,22 @@ from diachronicon_agent.core.events import EventBus, emit
 from diachronicon_agent.schemas.examples import (
     Example,
     ExampleList,
-    make_example_id,
+    content_hash,
     parse_year,
 )
 from diachronicon_agent.schemas.query_plan import Query
 from diachronicon_agent.tools.rnc_client import call_concordance
+
+
+def hash_of(example: Example) -> str:
+    """The content-stable identity for an Example, used by retrieval to
+    collapse cross-corpus and re-bolded duplicates of the same passage."""
+    return content_hash(
+        text=example.text,
+        year=example.year,
+        author=example.author,
+        title=example.title,
+    )
 
 
 def _normalise_args(args: dict[str, Any]) -> dict[str, Any]:
@@ -77,17 +88,20 @@ def _corpus_volume(payload_stats: Any, *, prefer_subcorpus: bool) -> int | None:
 def _parse_concordance_payload(
     payload: dict[str, Any], *, corpus: str, query_alias: str
 ) -> list[Example]:
-    """Flatten an MCP `concordance` payload into Example objects."""
+    """Flatten an MCP `concordance` payload into Example objects.
+
+    The ``example_id`` is left blank: ids are minted by
+    ``assemble_example_list`` after the content-hash dedupe has collapsed
+    cross-corpus and re-bolded duplicates."""
     results = payload.get("results") or []
     examples: list[Example] = []
     for doc in results:
         metadata = doc.get("metadata") or {}
         snippets = doc.get("examples") or []
         for snippet in snippets:
-            example_id = make_example_id(corpus, metadata, snippet)
             examples.append(
                 Example(
-                    example_id=example_id,
+                    example_id="",
                     corpus=corpus,
                     year=parse_year(metadata.get("year")),
                     year_raw=metadata.get("year"),
@@ -107,14 +121,16 @@ async def gather_examples(
     config: PipelineConfig,
     bus: EventBus,
     step_id: str,
-) -> tuple[dict[str, Example], dict[str, int]]:
+) -> tuple[list[Example], dict[str, int]]:
     """Run every query against every configured corpus and return the raw
-    deduped pool, with no down-sampling applied.
+    flat retrieval list, with no deduplication applied.
 
-    Used directly by Step 2 (where the pool then becomes the merged sample)
-    and by Step 4 (where the pool is unioned with the existing sample before
-    a single final down-sample)."""
-    merged: dict[str, Example] = {}
+    Each row is one ``Example`` per snippet returned by the server, with
+    the ``example_id`` field left blank. The caller is expected to feed
+    the list through :func:`dedupe_pool` before assembly so that the
+    same passage is never counted twice — across corpora, across queries,
+    or across re-bolded copies."""
+    raw: list[Example] = []
     corpus_volumes: dict[str, int] = {}
 
     for query in queries:
@@ -158,17 +174,35 @@ async def gather_examples(
                 result_doc_count=len(payload.get("results") or []),
                 duration_ms=duration_ms,
             )
-            for ex in _parse_concordance_payload(
-                payload, corpus=corpus, query_alias=query.alias
-            ):
-                existing = merged.get(ex.example_id)
-                if existing is None:
-                    merged[ex.example_id] = ex
-                else:
-                    if query.alias not in existing.queries:
-                        existing.queries.append(query.alias)
+            raw.extend(
+                _parse_concordance_payload(
+                    payload, corpus=corpus, query_alias=query.alias
+                )
+            )
 
-    return merged, corpus_volumes
+    return raw, corpus_volumes
+
+
+def dedupe_pool(raw: list[Example]) -> dict[str, Example]:
+    """Collapse a raw retrieval list by ``content_hash``.
+
+    First-seen wins for the surviving fields (``corpus``, ``text`` with
+    its highlight markers) — there is no need to track every corpus the
+    passage appeared in, and the first text is as faithful a snippet as
+    the others. The set of query aliases that surfaced the passage is
+    accumulated on the survivor so the audit log still records why the
+    example was retrieved."""
+    pool: dict[str, Example] = {}
+    for ex in raw:
+        h = hash_of(ex)
+        prev = pool.get(h)
+        if prev is None:
+            pool[h] = ex
+        else:
+            for alias in ex.queries:
+                if alias not in prev.queries:
+                    prev.queries.append(alias)
+    return pool
 
 
 def assemble_example_list(
@@ -177,9 +211,14 @@ def assemble_example_list(
     construction: str,
     corpus_volumes: dict[str, int],
     config: PipelineConfig,
+    starting_id: int = 1,
 ) -> ExampleList:
-    """Apply the balanced down-sampler to a raw pool and wrap it as an
-    ``ExampleList`` sorted by year and example_id."""
+    """Down-sample a deduped pool, sort by year, mint sequential ids.
+
+    The ``example_id`` is the public identifier the model sees — a small
+    integer rendered as a string. Ids are stable for the run: Step 4
+    threads ``starting_id = max(existing_id) + 1`` so any new attestations
+    it brings in get fresh ids that do not collide with the Step 2 sample."""
     sampled = balanced_downsample(
         list(pool.values()),
         corpus_volumes=corpus_volumes,
@@ -187,8 +226,10 @@ def assemble_example_list(
         seed=config.retrieval.sampler_seed,
     )
     sampled.sort(
-        key=lambda e: (e.year if e.year is not None else 10_000, e.example_id)
+        key=lambda e: (e.year if e.year is not None else 10_000, hash_of(e))
     )
+    for i, ex in enumerate(sampled, start=starting_id):
+        ex.example_id = str(i)
     return ExampleList(construction=construction, examples=sampled)
 
 
@@ -200,18 +241,23 @@ async def run_queries(
     config: PipelineConfig,
     bus: EventBus,
     step_id: str,
-) -> tuple[ExampleList, dict[str, int]]:
-    """Run every query against every configured corpus, merge, dedupe, sample."""
-    pool, corpus_volumes = await gather_examples(
+) -> tuple[ExampleList, list[Example], dict[str, int]]:
+    """Gather, dedupe, sample, assign ids.
+
+    Returns ``(final_list, raw_pre_dedupe, corpus_volumes)``. The raw list
+    is exposed unchanged so the pipeline can write an ``examples_raw.json``
+    debug dump alongside the deduped ``examples.json``."""
+    raw, corpus_volumes = await gather_examples(
         server, queries, config=config, bus=bus, step_id=step_id
     )
+    pool = dedupe_pool(raw)
     examples = assemble_example_list(
         pool,
         construction=construction,
         corpus_volumes=corpus_volumes,
         config=config,
     )
-    return examples, corpus_volumes
+    return examples, raw, corpus_volumes
 
 
 def balanced_downsample(
@@ -293,7 +339,7 @@ def _stratified_within_corpus(
 
     rng = random.Random(seed)
     for bucket in buckets.values():
-        bucket.sort(key=lambda e: e.example_id)
+        bucket.sort(key=hash_of)
         rng.shuffle(bucket)
 
     keys = sorted(buckets.keys())
@@ -314,21 +360,3 @@ def _stratified_within_corpus(
     return out
 
 
-def merge_into(
-    existing: ExampleList, addition: Iterable[Example]
-) -> ExampleList:
-    """In-place merge: dedupe by example_id, union of query aliases."""
-    by_id = existing.by_id()
-    for ex in addition:
-        prev = by_id.get(ex.example_id)
-        if prev is None:
-            existing.examples.append(ex)
-            by_id[ex.example_id] = ex
-        else:
-            for q in ex.queries:
-                if q not in prev.queries:
-                    prev.queries.append(q)
-    existing.examples.sort(
-        key=lambda e: (e.year if e.year is not None else 10_000, e.example_id)
-    )
-    return existing
