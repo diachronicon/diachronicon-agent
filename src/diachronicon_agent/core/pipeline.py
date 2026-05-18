@@ -22,7 +22,7 @@ from diachronicon_agent.steps.step5_consolidation import (
     ConsolidationOutput,
     run_step5,
 )
-from diachronicon_agent.steps.step7_render import render_report
+from diachronicon_agent.steps.step6_render import render_report
 from diachronicon_agent.tools.rnc_client import build_mcp_server
 
 

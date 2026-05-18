@@ -68,4 +68,3 @@
 # step1_query_planner  = "opus"
 # step3_stage_analysis = "opus"
 # step5_consolidation  = "opus"
-# step6_pinning        = "opus"

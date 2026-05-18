@@ -38,16 +38,3 @@ async def call_concordance(
     """Invoke the server's ``concordance`` tool and return its raw JSON payload."""
     result = await server.direct_call_tool("concordance", args)
     return result if isinstance(result, dict) else {"raw": result}
-
-
-async def read_corpus_info(server: MCPServerStreamableHTTP, code: str) -> str:
-    """Read ``rnc://{code}/info`` resource. Returns an empty string on failure."""
-    try:
-        content = await server.read_resource(f"rnc://{code}/info")
-    except Exception:
-        return ""
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "\n".join(str(c) for c in content)
-    return str(content)

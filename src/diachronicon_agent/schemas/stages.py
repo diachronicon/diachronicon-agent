@@ -4,7 +4,6 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from diachronicon_agent.schemas.examples import ExampleRef
 from diachronicon_agent.schemas.query_plan import VariationCategory
 
 Level = Literal["Synt", "Sem", "Source"]
@@ -22,7 +21,11 @@ class StageDraft(BaseModel):
         description="A short, human-readable handle for the stage, e.g. 'compositional source'.",
     )
     description: str = Field(
-        description="One-paragraph description of the change, in Russian, as it will appear in the report.",
+        description=(
+            "1–2 short Russian sentences stating *what* changed at this "
+            "stage. No dates or decades — chronology belongs to "
+            "`attestation_comment`."
+        ),
     )
     formula: str = Field(
         description="Abstract construction formula reflecting *this* change, in the project's gloss notation.",
@@ -126,14 +129,3 @@ class SpecialCase(BaseModel):
         description="Russian-language description of the case, for the report's 'Особые случаи' section.",
     )
     indicative_example_ids: list[str] = Field(default_factory=list)
-
-
-class StageAttestation(BaseModel):
-    """Step 6 output per stage: the pinned first and last attestations."""
-
-    stage_order_index: int
-    first: ExampleRef
-    last: ExampleRef
-    justification: str = Field(
-        description="One-sentence rationale tying the chosen examples to the stage's change.",
-    )

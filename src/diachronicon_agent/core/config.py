@@ -19,7 +19,6 @@ StepName = Literal[
     "step1_query_planner",
     "step3_stage_analysis",
     "step5_consolidation",
-    "step6_pinning",
 ]
 
 
@@ -81,16 +80,11 @@ class StagesConfig(BaseModel):
     gap_probe_threshold_years: int = 30
 
 
-class PinningConfig(BaseModel):
-    batched: bool = False
-
-
 class PipelineConfig(BaseModel):
     corpora: CorporaConfig = Field(default_factory=CorporaConfig)
     retrieval: RetrievalConfig = Field(default_factory=RetrievalConfig)
     followups: FollowupsConfig = Field(default_factory=FollowupsConfig)
     stages: StagesConfig = Field(default_factory=StagesConfig)
-    pinning: PinningConfig = Field(default_factory=PinningConfig)
     models: ModelsConfig = Field(default_factory=ModelsConfig)
 
     mcp_url: str = Field(default="")
@@ -144,7 +138,6 @@ class PipelineConfig(BaseModel):
             retrieval=RetrievalConfig(**(pipeline_raw.get("retrieval", {}) or {})),
             followups=FollowupsConfig(**(pipeline_raw.get("followups", {}) or {})),
             stages=StagesConfig(**(pipeline_raw.get("stages", {}) or {})),
-            pinning=PinningConfig(**(pipeline_raw.get("pinning", {}) or {})),
             models=ModelsConfig(models=models, assignments=assignments),
             mcp_url=os.environ.get("MCP_URL", ""),
             rnc_api_token=os.environ.get("RNC_API_TOKEN", ""),

@@ -17,7 +17,7 @@ from diachronicon_agent.core.pipeline import run_pipeline
 from diachronicon_agent.schemas.construction import Construction
 from diachronicon_agent.schemas.examples import ExampleList
 from diachronicon_agent.steps.step5_consolidation import ConsolidationOutput
-from diachronicon_agent.steps.step7_render import render_report
+from diachronicon_agent.steps.step6_render import render_report
 
 app = typer.Typer(
     add_completion=False,

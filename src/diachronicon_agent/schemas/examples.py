@@ -127,18 +127,6 @@ class Example(BaseModel):
         return " ".join(bits) if bits else "Без автора"
 
 
-class ExampleRef(BaseModel):
-    """A short reference back to an example for use in stage attestations / reports."""
-
-    example_id: str
-    year: int | None = None
-    citation: str
-    excerpt: str | None = Field(
-        default=None,
-        description="A trimmed excerpt centred on the construction, ready for the report card.",
-    )
-
-
 class ExampleList(BaseModel):
     """The full merged, deduped sample handed to the analysis steps."""
 

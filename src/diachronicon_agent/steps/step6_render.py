@@ -11,7 +11,7 @@ from diachronicon_agent.schemas.examples import Example, ExampleList
 from diachronicon_agent.schemas.stages import FinalStage, SpecialCase
 from diachronicon_agent.steps.step5_consolidation import ConsolidationOutput
 
-STEP_ID = "step7_render"
+STEP_ID = "step6_render"
 
 _TABLE_SHORT_TEXT_LIMIT = 110
 

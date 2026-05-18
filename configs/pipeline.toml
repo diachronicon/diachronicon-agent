@@ -26,8 +26,3 @@ min_examples_for_stage = 3
 # Chronological-gap probe threshold (years) — Step 3 should consider running
 # a follow-up query if the merged sample has a gap larger than this.
 gap_probe_threshold_years = 30
-
-[pinning]
-# When true, Step 6 asks the model to attest every stage in a single call
-# (cheaper, slightly less reliable). Per-stage is the default.
-batched = false
