@@ -92,7 +92,17 @@ outside the structured object.
 9. **Relations.** Every non-source stage carries a `relation` of the
    form `Следует за № N` or `Сопутствует № N`; the Source stage's
    relation is `Исходная форма`.
-10. **Attestation review.** For every stage that survives the rules
+10. **Description brevity.** A `description` must be 1–2 short Russian
+    sentences stating *what* changed (slot added/lost/replaced/made
+    optional, government shift, collocational/semantic widening,
+    pragmatic re-routing). It must **not** contain chronology — no
+    dates, decades, periods, «с 1960-х», «фиксируется с …», «до
+    2010-х», nothing of the kind — and must **not** quote example ids
+    or author names. If the draft violates this, trim it: keep the
+    linguistic core, move any chronological remark to
+    `attestation_comment` (or drop it as redundant with the
+    `first_example_id` / `last_example_id` pins).
+11. **Attestation review.** For every stage that survives the rules
     above, verify the carried-over `first_example_id` and
     `last_example_id` against the supporting examples reproduced
     below. Two questions:
@@ -110,7 +120,7 @@ outside the structured object.
     `indicative_example_ids`; add the new id to that list when you
     promote an example into the first/last slot. Rewrite
     `attestation_comment` whenever either bound changes.
-11. **Chronological monotonicity.** For two stages with `Следует за`
+12. **Chronological monotonicity.** For two stages with `Следует за`
     relation A → B,
     `year(first(B)) ≥ year(first(A))` is required — a successor
     cannot be attested before its source. If your data contradicts

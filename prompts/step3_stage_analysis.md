@@ -28,9 +28,18 @@ Return a `StageAnalysisOutput` object with:
     `relation`.
   - `short_name` — short Russian handle, e.g. «Композициональный
     источник», «Метафорическая идиоматизация».
-  - `description` — one Russian paragraph describing **what changes at
-    this stage and how it manifests in the sample**. Speak about the
-    change, not about the construction in general.
+  - `description` — 1–2 short Russian sentences stating *what* changed
+    at this stage: which slot was added, lost, replaced or made
+    optional; which government pattern shifted; which collocational
+    or semantic constraint loosened; which pragmatic function emerged.
+    Keep it tight and construction-level, the way published
+    Diachronicon entries do. **Do not** mention chronology — no dates,
+    no decades, no «с 1960-х», no «фиксируется с …», no «до 2010-х».
+    The when of the change is carried by `first_example_id` /
+    `last_example_id` and explained, if needed, in
+    `attestation_comment`. **Do not** quote specific example ids or
+    author names here either; talk about the construction, not about
+    tokens.
   - `formula` — an abstract construction formula that **reflects this
     specific change**: which slot is new, which is gone, which is
     replaced, which is now optional, etc. Use the gloss notation from
