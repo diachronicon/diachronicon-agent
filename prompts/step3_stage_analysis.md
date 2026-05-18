@@ -51,14 +51,33 @@ Return a `StageAnalysisOutput` object with:
     pass treats the length of this list as the authoritative
     attestation count for the threshold rule. There is no upper cap,
     but listing every supporter for a high-frequency stage is wasteful;
-    20 well-chosen ids is plenty. Final first/last attestations are
-    pinned by a later pass; this list does not have to be ordered.
+    20 well-chosen ids is plenty. The list does not have to be ordered,
+    but it MUST contain the two ids you pick as `first_example_id` and
+    `last_example_id`.
+  - `first_example_id` — the `example_id` of the earliest attestation
+    in the merged sample that genuinely illustrates *this specific
+    change*. Pick from `indicative_example_ids`. Skip earlier hits that
+    are compositional homonyms, wordplay, or attestations of a
+    different change.
+  - `last_example_id` — likewise the latest attestation in the merged
+    sample that illustrates this change. Must be in
+    `indicative_example_ids`. When only one supporter exists, first and
+    last point to the same id.
+  - `attestation_comment` — one short Russian sentence motivating both
+    choices: why this id is the earliest genuine fit (and which earlier
+    hits you skipped, if any), and the analogous note for the latest.
+    This text is reused verbatim in the report's «Комментарий к
+    примерам».
   - `notes` — free-form English notes (uncertainty, alternative
     orderings, hints to the consolidation pass). Flag explicitly if
     the only support reduces to wordplay ("support is wordplay-only")
     or to bare-«не» negation ("reduces to bare «не» negation"); both
-    cases are routed to special-cases at consolidation. Empty string
-    when unused.
+    cases are routed to special-cases at consolidation. Use this field
+    too when you suspect the merged sample is missing the genuine
+    earliest or latest example (e.g. there is a long gap before the
+    candidate first that smells like a sampling artefact) — in that
+    case also issue a targeted follow-up query. Empty string when
+    unused.
 - `followup_queries` — at most {{ followup_max_iterations }} cycle's
   worth of follow-up queries. Issue one only when the sample reveals:
   - a suspected variation not yet confirmed by
@@ -114,7 +133,19 @@ outside the structured object.
 9. Identify the relationship of each stage to its neighbours
    (`Следует за …`, `Сопутствует …`) and reflect it in `order_index`
    and `relation`.
-10. If the order is not certain, propose your best linguistic ordering
+10. **Pin first and last attestations for every stage.** Inside the
+    set of supporters you just listed, pick the earliest that
+    genuinely shows *this specific change* as `first_example_id` and
+    the latest as `last_example_id`. Both ids must come from
+    `indicative_example_ids`. **Chronological invariant:** if stage B
+    succeeds stage A (`Следует за № A`), then
+    `year(first(B)) ≥ year(first(A))` — a successor cannot appear
+    before its source. If your candidate violates that, prefer
+    revising the example choice (the violating example is probably a
+    homonym or a different change); only if no fix is available,
+    revise the ordering instead and call it out in `notes`. Justify
+    both ends in `attestation_comment`.
+11. If the order is not certain, propose your best linguistic ordering
     and use the `notes` field on the affected stages to spell out the
     alternative. Do not re-iterate over the data; surface the
     ambiguity instead.

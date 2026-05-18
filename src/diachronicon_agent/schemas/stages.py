@@ -47,7 +47,35 @@ class StageDraft(BaseModel):
             "them when fewer exist. Do not pad with wordplay attestations "
             "or by-coincidence hits — only genuine supporters belong here. "
             "The consolidation pass treats `len(indicative_example_ids)` "
-            "as the authoritative attestation count."
+            "as the authoritative attestation count. The `first_example_id` "
+            "and `last_example_id` chosen for the stage must both appear "
+            "in this list."
+        ),
+    )
+    first_example_id: str = Field(
+        description=(
+            "Example id of the earliest attestation in the merged sample "
+            "that genuinely illustrates *this specific change*. Must be "
+            "one of `indicative_example_ids`. Skip earlier hits that turn "
+            "out to be compositional homonyms, wordplay, or attestations "
+            "of a different change."
+        ),
+    )
+    last_example_id: str = Field(
+        description=(
+            "Example id of the latest attestation in the merged sample "
+            "that illustrates this specific change. Must be one of "
+            "`indicative_example_ids`. When only one supporter exists, "
+            "first and last point to the same id."
+        ),
+    )
+    attestation_comment: str = Field(
+        description=(
+            "One short Russian sentence motivating the first/last choice "
+            "— why this id is the earliest genuine fit (and which earlier "
+            "hits were skipped, if any), and the analogous note for the "
+            "latest. Reused verbatim in the report's «Комментарий к "
+            "примерам» field."
         ),
     )
     notes: str | None = Field(

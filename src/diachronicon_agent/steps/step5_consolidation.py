@@ -117,9 +117,11 @@ def _render_user_prompt(
         "Only the examples referenced by the draft's "
         "`indicative_example_ids` (plus any added by the targeted "
         "follow-up retrieval) are reproduced here — the full sample is "
-        "not. Inspect these texts when verifying wordplay or "
-        "bare-«не» flags from the draft, and when keeping "
-        "`indicative_example_ids` consistent on the final stages."
+        "not. Inspect these texts to (i) verify wordplay or bare-«не» "
+        "flags from the draft, (ii) keep `indicative_example_ids` "
+        "consistent on the final stages, and (iii) carry out the "
+        "attestation review (`first_example_id` / `last_example_id`) "
+        "per the consolidation rules."
     )
     parts.append(format_examples_as_md_table(supporting_examples))
     parts.append("")

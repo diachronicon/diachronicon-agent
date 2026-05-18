@@ -23,7 +23,9 @@ Return a `ConsolidationOutput` object with:
   `FinalStage`:
   - all fields from the draft (`short_name`, `description`, `formula`,
     `level`, `change_type`, `subtype`, `relation`,
-    `indicative_example_ids`, `notes`) carried over after validation;
+    `indicative_example_ids`, `first_example_id`, `last_example_id`,
+    `attestation_comment`, `notes`) carried over after validation, with
+    attestation pins reviewed per the rules below;
   - `order_index` — final position in the linguistically motivated
     ordering (1, 2, 3, …). Concurrent stages share an index by
     convention, with the relation made explicit in `relation`;
@@ -90,6 +92,37 @@ outside the structured object.
 9. **Relations.** Every non-source stage carries a `relation` of the
    form `Следует за № N` or `Сопутствует № N`; the Source stage's
    relation is `Исходная форма`.
+10. **Attestation review.** For every stage that survives the rules
+    above, verify the carried-over `first_example_id` and
+    `last_example_id` against the supporting examples reproduced
+    below. Two questions:
+    1. Does the chosen example genuinely illustrate *this specific
+       change* (as opposed to the construction in general, the
+       homonym, wordplay, a different change)? If not, replace it
+       with one that does.
+    2. Within the material you actually have — the supporting
+       examples for this stage from the draft, plus any examples
+       added by the targeted follow-up retrieval — is there an
+       earlier candidate for `first_example_id` that still
+       illustrates the change? Is there a later candidate for
+       `last_example_id`? If yes, swap in the better candidate.
+    Both `first_example_id` and `last_example_id` must remain in
+    `indicative_example_ids`; add the new id to that list when you
+    promote an example into the first/last slot. Rewrite
+    `attestation_comment` whenever either bound changes.
+11. **Chronological monotonicity.** For two stages with `Следует за`
+    relation A → B,
+    `year(first(B)) ≥ year(first(A))` is required — a successor
+    cannot be attested before its source. If your data contradicts
+    that, the example choice is almost always at fault: pick the
+    next candidate. If no fix is possible (e.g. the only support is
+    chronologically earlier than its declared parent), revise the
+    ordering and call it out in `notes` and `reasoning_summary`.
+    For `last`: a stage A may legitimately remain productive after
+    B emerges, so `year(last(A)) > year(last(B))` is *not* an error
+    by itself. But it is a signal: when you see it, note in B's
+    `notes` whether B looks occasional / extinct in the sample, or
+    whether the gap is plausibly a sampling artefact.
 
 ## Strict constraints
 
