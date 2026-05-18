@@ -14,6 +14,10 @@ from rich.table import Table
 from diachronicon_agent.core.config import PipelineConfig
 from diachronicon_agent.core.events import PipelineEvent
 from diachronicon_agent.core.pipeline import run_pipeline
+from diachronicon_agent.schemas.construction import Construction
+from diachronicon_agent.schemas.examples import ExampleList
+from diachronicon_agent.steps.step5_consolidation import ConsolidationOutput
+from diachronicon_agent.steps.step7_render import render_report
 
 app = typer.Typer(
     add_completion=False,
@@ -61,6 +65,36 @@ def analyse(
     _print_run_summary(result)
     if not quiet:
         _print_usage_table(subscriber.usages)
+
+
+@app.command()
+def render(
+    run_dir: Path = typer.Argument(..., exists=True, file_okay=False)
+) -> None:
+    """Re-render ``report.md`` from the saved JSON artefacts of a run.
+
+    Reads ``construction.json``, ``examples.json`` and ``final_stages.json``
+    from the run directory, applies the current report template, and
+    overwrites ``report.md`` in place. No LLM call."""
+    construction = Construction.model_validate_json(
+        (run_dir / "construction.json").read_text(encoding="utf-8")
+    )
+    examples = ExampleList.model_validate_json(
+        (run_dir / "examples.json").read_text(encoding="utf-8")
+    )
+    consolidation = ConsolidationOutput.model_validate_json(
+        (run_dir / "final_stages.json").read_text(encoding="utf-8")
+    )
+    config = PipelineConfig.load()
+    report = render_report(
+        construction=construction,
+        consolidation=consolidation,
+        examples=examples,
+        templates_dir=config.templates_dir,
+    )
+    out = run_dir / "report.md"
+    out.write_text(report, encoding="utf-8")
+    console.print(f"[green]wrote[/green] {out}")
 
 
 @app.command()

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, model_validator
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIGS = PROJECT_ROOT / "configs"
 DEFAULT_PROMPTS = PROJECT_ROOT / "prompts"
+DEFAULT_TEMPLATES = PROJECT_ROOT / "templates"
 DEFAULT_RUNS = PROJECT_ROOT / "runs"
 
 Service = Literal["anthropic", "google", "openai"]
@@ -96,12 +97,14 @@ class PipelineConfig(BaseModel):
     rnc_api_token: str = Field(default="")
 
     prompts_dir: Path = Field(default=DEFAULT_PROMPTS)
+    templates_dir: Path = Field(default=DEFAULT_TEMPLATES)
     runs_dir: Path = Field(default=DEFAULT_RUNS)
     configs_dir: Path = Field(default=DEFAULT_CONFIGS)
 
     @model_validator(mode="after")
     def _materialise_paths(self) -> "PipelineConfig":
         self.prompts_dir = Path(self.prompts_dir)
+        self.templates_dir = Path(self.templates_dir)
         self.runs_dir = Path(self.runs_dir)
         self.configs_dir = Path(self.configs_dir)
         return self

@@ -22,6 +22,7 @@ from diachronicon_agent.steps.step5_consolidation import (
     ConsolidationOutput,
     run_step5,
 )
+from diachronicon_agent.steps.step7_render import render_report
 from diachronicon_agent.tools.rnc_client import build_mcp_server
 
 
@@ -152,6 +153,14 @@ async def run_pipeline(
     )
     run_dir.save_json("final_stages", consolidation)
 
+    report = render_report(
+        construction=construction,
+        consolidation=consolidation,
+        examples=examples,
+        templates_dir=config.templates_dir,
+    )
+    report_path = run_dir.write_text("report.md", report)
+
     return PipelineResult(
         run_dir=run_dir.path,
         plan=plan,
@@ -159,6 +168,7 @@ async def run_pipeline(
         stats=stats,
         stage_analysis=stage_analysis,
         consolidation=consolidation,
+        report_path=report_path,
     )
 
 

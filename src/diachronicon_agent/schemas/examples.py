@@ -47,10 +47,11 @@ def _normalised_text(text: str) -> str:
     normalised = unicodedata.normalize("NFKC", _BOLD_RE.sub(r"\1", text))
     collapsed = _WS_RE.sub(" ", _DASH_RE.sub("-", normalised))
     # PANCHRON often keeps the leading dialogue-dash (``― Мне лично…``)
-    # in its KWIC snippet while MAIN drops it; the dash is a typographic
-    # marker, not part of the utterance, so a leading/trailing dash run
-    # should not block the dedupe.
-    return collapsed.strip(" -")
+    # or the opening guillemet (``«Гейзеры…``) in its KWIC snippet while
+    # MAIN drops it. Those are typographic markers around the snippet
+    # window, not part of the utterance, so a leading/trailing run of
+    # punctuation must not block the dedupe.
+    return collapsed.strip(" -«»\"'“”„‚‘’")
 
 
 def content_hash(
@@ -102,10 +103,28 @@ class Example(BaseModel):
 
     @property
     def citation(self) -> str:
-        bits = [b for b in (self.author, self.title) if b]
-        head = ". ".join(bits) if bits else "Без автора"
-        year_part = f" ({self.year_raw or self.year})" if (self.year_raw or self.year) else ""
-        return f"{head}{year_part}"
+        """Render the bibliographic tail of an attestation.
+
+        RNC's ``title`` field already encodes both the author and the
+        publication year (e.g. ``«Э. И. Стогов. Записки (1870-1880)»``);
+        printing author and year separately on top of that would duplicate
+        them. We trust the title when it's present and only add the author
+        if the title doesn't already lead with it."""
+        title = (self.title or "").strip()
+        author = (self.author or "").strip()
+        if title:
+            if author and not title.startswith(author):
+                return f"{author}. {title}"
+            return title
+        bits = []
+        if author:
+            bits.append(author)
+        year_marker = self.year_raw or (
+            str(self.year) if self.year is not None else ""
+        )
+        if year_marker:
+            bits.append(f"({year_marker})")
+        return " ".join(bits) if bits else "Без автора"
 
 
 class ExampleRef(BaseModel):
